@@ -114,6 +114,25 @@ document.getElementById("resetButton").addEventListener("click", async () => {
   showAuthMessage("Se a conta existir, receberá um e-mail para redefinir a palavra-passe.");
 });
 
-supabase.auth.onAuthStateChange((_event, session) => updateAuthButton(session));
-const { data: { session } } = await supabase.auth.getSession();
-updateAuthButton(session);
+// Exigir sessão iniciada antes de usar funcionalidades de conta.
+let activeSession = null;
+function openLoginFor(action) {
+  showAuthMessage(action + " — entre na sua conta ou crie uma conta para continuar.");
+  if (!authDialog.open) authDialog.showModal();
+}
+for (const [id, label] of [["favoritesBtn", "Para guardar favoritos"], ["openForm", "Para publicar um anúncio"]]) {
+  const control = document.getElementById(id);
+  if (control) control.addEventListener("click", (event) => {
+    if (activeSession?.user) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openLoginFor(label);
+  }, true);
+}
+supabase.auth.onAuthStateChange((_event, session) => {
+  activeSession = session;
+  updateAuthButton(session);
+});
+const initialSession = await supabase.auth.getSession();
+activeSession = initialSession.data.session;
+updateAuthButton(activeSession);
