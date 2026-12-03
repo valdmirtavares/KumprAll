@@ -19,7 +19,7 @@ function diagnostics() {
     supabasePublicKey: Boolean(SUPABASE_ANON_KEY),
     supabaseServiceRole: Boolean(SUPABASE_SERVICE_ROLE_KEY),
     stripeSecret: Boolean(STRIPE_SECRET_KEY),
-    stripeMode: STRIPE_SECRET_KEY?.startsWith("sk_test_") ? "test" : STRIPE_SECRET_KEY?.startsWith("sk_live_") ? "live" : "unknown",
+    stripeMode: STRIPE_SECRET_KEY?.startsWith("sk_test_") || STRIPE_SECRET_KEY?.startsWith("rk_test_") ? "test" : STRIPE_SECRET_KEY?.startsWith("sk_live_") || STRIPE_SECRET_KEY?.startsWith("rk_live_") ? "live" : "unknown",
     stripeProduct: Boolean(STRIPE_PRODUCT_ID),
     stripeProductMode: STRIPE_PRODUCT_ID?.startsWith("prod_") ? "product-id-present" : "missing-or-invalid"
   };
@@ -34,7 +34,7 @@ module.exports = async (req, res) => {
     ["supabaseUrl", "supabasePublicKey", "supabaseServiceRole", "stripeSecret", "stripeProduct"].includes(key) && !value
   ).map(([key]) => key);
   if (missing.length) return send(res, 500, {
-    error: "A integração de pagamento não está completa no ambiente Preview.",
+    error: "A integração de pagamento não está completa neste ambiente.",
     missing
   });
 
