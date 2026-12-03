@@ -2,7 +2,9 @@ const crypto = require("crypto");
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.URL_SUPABASE;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
+// Keep Sandbox and Live webhook signing secrets separate.
+const STRIPE_WEBHOOK_SECRET_TEST = process.env.STRIPE_WEBHOOK_SECRET_TEST || process.env.STRIPE_WEBHOOK_SECRET;
+const STRIPE_WEBHOOK_SECRET_LIVE = process.env.STRIPE_WEBHOOK_SECRET_LIVE || process.env.STRIPE_WEBHOOK_SECRET;
 
 module.exports.config = { api: { bodyParser: false } };
 
@@ -54,11 +56,15 @@ async function findRequestBySubscription(subscriptionId) {
 }
 module.exports = async (req, res) => {
   if (req.method !== "POST") { res.statusCode=405; return res.end("Method not allowed"); }
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !STRIPE_SECRET_KEY || !STRIPE_WEBHOOK_SECRET) { res.statusCode=500; return res.end("Webhook not configured"); }
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !STRIPE_SECRET_KEY) { res.statusCode=500; return res.end("Webhook not configured"); }
   try {
     const raw = await rawBody(req);
-    if (!verifySignature(raw, req.headers["stripe-signature"], STRIPE_WEBHOOK_SECRET)) { res.statusCode=400; return res.end("Invalid signature"); }
     const event = JSON.parse(raw.toString("utf8"));
+    const webhookSecret = process.env.VERCEL_ENV === "production"
+      ? STRIPE_WEBHOOK_SECRET_LIVE
+      : STRIPE_WEBHOOK_SECRET_TEST;
+    if (!webhookSecret) { res.statusCode=500; return res.end("Webhook signing secret not configured for this environment"); }
+    if (!verifySignature(raw, req.headers["stripe-signature"], webhookSecret)) { res.statusCode=400; return res.end("Invalid signature"); }
     if (event.type === "checkout.session.completed") {
       const session = event.data.object;
       if (session.mode === "subscription" && session.payment_status === "paid") {
