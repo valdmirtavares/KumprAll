@@ -661,9 +661,33 @@ document.getElementById("authForm").addEventListener("submit", async event => {
   event.preventDefault();
   const email = document.getElementById("authEmail").value.trim();
   const password = document.getElementById("authPassword").value;
-  const { error } = await supabase.auth.signInWithPassword({email,password});
-  if (error) return authMessage(error.message, true);
-  authDialog.close();
+  const button = event.submitter || document.querySelector('#authForm button[type="submit"]');
+  if (!email || !password) {
+    authMessage("Preencha o e-mail e a palavra-passe.", true);
+    return;
+  }
+  if (button) {
+    button.disabled = true;
+    button.textContent = "A entrar…";
+  }
+  authMessage("A validar os seus dados…");
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      authMessage(error.message || "Não foi possível iniciar sessão.", true);
+      return;
+    }
+    authMessage("Sessão iniciada com sucesso.");
+    authDialog.close();
+  } catch (error) {
+    console.error("KUMPRALL login:", error);
+    authMessage(error?.message || "Falha de ligação ao serviço de autenticação. Verifique a ligação e tente novamente.", true);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Entrar";
+    }
+  }
 });
 document.getElementById("registerButton").addEventListener("click", async () => {
   const email = document.getElementById("authEmail").value.trim();
