@@ -550,20 +550,29 @@ document.getElementById("myListingsContent").addEventListener("click",async even
 document.getElementById("editListingClose").addEventListener("click",()=>editListingDialog.close());
 document.getElementById("editListingForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!currentUser||!editingListingId)return;
- const image=document.getElementById("editImage").value.trim()||null;
- if(image&&!/^https?:\/\//i.test(image)){document.getElementById("editListingStatus").textContent="O endereço da imagem deve começar por https:// ou http://.";return;}
+ const imageFile=document.getElementById("editImage").files?.[0]||null;
+ if(imageFile&&(!["image/jpeg","image/png","image/webp","image/gif"].includes(imageFile.type)||imageFile.size>5*1024*1024)){
+  document.getElementById("editListingStatus").textContent="Escolha JPG, PNG, WEBP ou GIF até 5 MB.";return;
+ }
  const button=event.submitter;button.disabled=true;
  document.getElementById("editListingStatus").textContent="A guardar alterações…";
- const {error}=await supabase.from("kumprall_listings").update({
+ const updateData={
   title:document.getElementById("editTitle").value.trim(),
   price:Number(document.getElementById("editPrice").value),
   category:document.getElementById("editCategory").value,
   region:document.getElementById("editRegion").value.trim(),
   municipality:document.getElementById("editMunicipality").value.trim(),
   location:document.getElementById("editMunicipality").value.trim()+", "+document.getElementById("editRegion").value.trim(),
-  description:document.getElementById("editDescription").value.trim(),
-  image_url:image
- }).eq("id",editingListingId).eq("owner_id",currentUser.id);
+  description:document.getElementById("editDescription").value.trim()
+ };
+ if(imageFile){
+  const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"})[imageFile.type];
+  const path=currentUser.id+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await supabase.storage.from("kumprall-listing-images").upload(path,imageFile,{contentType:imageFile.type,upsert:false});
+  if(uploadError){button.disabled=false;document.getElementById("editListingStatus").textContent="Não foi possível carregar a fotografia: "+uploadError.message;return;}
+  updateData.image_url=supabase.storage.from("kumprall-listing-images").getPublicUrl(path).data.publicUrl;
+ }
+ const {error}=await supabase.from("kumprall_listings").update(updateData).eq("id",editingListingId).eq("owner_id",currentUser.id);
  if(error)document.getElementById("editListingStatus").textContent="Erro: "+error.message;
  else{document.getElementById("editListingStatus").textContent="Anúncio actualizado.";editListingDialog.close();await refreshListings();await showMyListings();}
  button.disabled=false;
