@@ -452,6 +452,7 @@
       </div>
       <div class="nav-actions">
         <button class="btn btn-light" id="favoritesBtn">♡ Favoritos</button>
+        <button class="btn btn-light" id="plansButton">Planos</button>
         <button class="btn btn-primary" id="openForm">＋ Anunciar</button>
       </div>
     </div>
@@ -504,8 +505,12 @@
       </div>
       <div class="form-row">
         <div class="field">
-          <label for="location">Localidade *</label>
-          <input id="location" name="location" required placeholder="Ex.: Lisboa">
+          <label for="region">Distrito / Região *</label>
+          <input id="region" name="region" maxlength="100" required placeholder="Ex.: Setúbal">
+        </div>
+        <div class="field">
+          <label for="municipality">Concelho / Cidade *</label>
+          <input id="municipality" name="municipality" maxlength="100" required placeholder="Ex.: Barreiro">
         </div>
         <div class="field">
           <label for="emoji">Ícone do anúncio</label>
@@ -524,182 +529,32 @@
         <label for="image">Imagem (opcional)</label>
         <input id="image" name="image" type="url" placeholder="https://exemplo.pt/imagem.jpg">
       </div>
-      <p class="note">Este protótipo guarda os anúncios apenas no navegador atual.</p>
+      <p class="note">Os anúncios ficam associados à sua conta e guardados na plataforma.</p>
       <button class="btn btn-primary" type="submit" style="width:100%">Publicar anúncio</button>
     </form>
   </dialog>
 
   <script>
-    const categoryNames = [
-      "Todas", "Veículos", "Imóveis", "Eletrónica",
-      "Casa e Jardim", "Moda", "Desporto", "Lazer"
-    ];
-
-    const starterListings = [
-      { id: 1, title: "Bicicleta urbana em ótimo estado", price: 185, category: "Desporto", location: "Porto", emoji: "🚲", date: Date.now() - 1000 },
-      { id: 2, title: "Sofá de 3 lugares — muito confortável", price: 240, category: "Casa e Jardim", location: "Lisboa", emoji: "🛋️", date: Date.now() - 2000 },
-      { id: 3, title: "Smartphone desbloqueado, 128 GB", price: 310, category: "Eletrónica", location: "Braga", emoji: "📱", date: Date.now() - 3000 },
-      { id: 4, title: "Casaco de inverno, tamanho M", price: 35, category: "Moda", location: "Coimbra", emoji: "🧥", date: Date.now() - 4000 },
-      { id: 5, title: "Carro citadino económico", price: 5900, category: "Veículos", location: "Aveiro", emoji: "🚗", date: Date.now() - 5000 },
-      { id: 6, title: "Apartamento T1 luminoso", price: 850, category: "Imóveis", location: "Setúbal", emoji: "🏠", date: Date.now() - 6000 },
-      { id: 7, title: "Consola de jogos com comando", price: 220, category: "Lazer", location: "Faro", emoji: "🎮", date: Date.now() - 7000 },
-      { id: 8, title: "Mesa de jardim com quatro cadeiras", price: 95, category: "Casa e Jardim", location: "Leiria", emoji: "🌿", date: Date.now() - 8000 }
-    ];
-
-    let listings = load("trocaja-listings", starterListings);
-    let favorites = load("trocaja-favorites", []);
-    let activeCategory = "Todas";
-    let showFavorites = false;
-
-    function load(key, fallback) {
-      try {
-        const value = JSON.parse(localStorage.getItem(key));
-        return value ?? fallback;
-      } catch {
-        return fallback;
-      }
-    }
-
-    function save() {
-      localStorage.setItem("trocaja-listings", JSON.stringify(listings));
-      localStorage.setItem("trocaja-favorites", JSON.stringify(favorites));
-    }
-
+    const categoryNames = ["Todas","Veículos","Imóveis","Eletrónica","Casa e Jardim","Moda","Desporto","Lazer"];
     const categories = document.getElementById("categories");
     const categorySelect = document.getElementById("category");
-    const listingGrid = document.getElementById("listings");
-
     function renderCategories() {
-      categories.innerHTML = categoryNames.map(name =>
-        `<button class="category ${activeCategory === name ? "active" : ""}" data-category="${name}">${name}</button>`
+      categories.innerHTML = categoryNames.map((name, index) =>
+        '<button type="button" class="category ' + (index === 0 ? 'active' : '') + '" data-category="' + name + '">' + name + '</button>'
       ).join("");
-      categorySelect.innerHTML = categoryNames.slice(1).map(name =>
-        `<option value="${name}">${name}</option>`
-      ).join("");
+      categorySelect.innerHTML = categoryNames.slice(1).map(name => '<option value="' + name + '">' + name + '</option>').join("");
     }
-
-    function euro(value) {
-      return new Intl.NumberFormat("pt-PT", {
-        style: "currency", currency: "EUR", maximumFractionDigits: 2
-      }).format(Number(value));
-    }
-
-    function renderListings() {
-      const query = document.getElementById("searchInput").value.trim().toLowerCase();
-      const sort = document.getElementById("sortSelect").value;
-
-      let result = listings.filter(item => {
-        const matchesCategory = activeCategory === "Todas" || item.category === activeCategory;
-        const matchesQuery = `${item.title} ${item.location} ${item.category} ${item.description || ""}`.toLowerCase().includes(query);
-        const matchesFavorite = !showFavorites || favorites.includes(item.id);
-        return matchesCategory && matchesQuery && matchesFavorite;
-      });
-
-      if (sort === "low") result.sort((a, b) => a.price - b.price);
-      else if (sort === "high") result.sort((a, b) => b.price - a.price);
-      else result.sort((a, b) => b.date - a.date);
-
-      document.getElementById("listingHeading").textContent =
-        showFavorites ? "Os meus favoritos" :
-        activeCategory === "Todas" ? "Anúncios recentes" : activeCategory;
-
-      listingGrid.innerHTML = result.length ? result.map(item => `
-        <article class="card">
-          <div class="photo">
-            ${item.image
-              ? `<img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.title)}" onerror="this.remove()">`
-              : `<span aria-hidden="true">${escapeHTML(item.emoji || "📦")}</span>`}
-          </div>
-          <button class="heart ${favorites.includes(item.id) ? "saved" : ""}"
-                  data-favorite="${item.id}" aria-label="Adicionar aos favoritos">
-            ${favorites.includes(item.id) ? "♥" : "♡"}
-          </button>
-          <div class="card-body">
-            <div class="price">${euro(item.price)}</div>
-            <h3>${escapeHTML(item.title)}</h3>
-            <div class="meta">${escapeHTML(item.location)} · ${escapeHTML(item.category)}</div>
-          </div>
-        </article>
-      `).join("") : `<div class="empty">Não encontrámos anúncios. Experimente outra pesquisa ou categoria.</div>`;
-    }
-
-    function escapeHTML(value) {
-      return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-      }[char]));
-    }
-
     renderCategories();
-    renderListings();
-
     categories.addEventListener("click", event => {
       const button = event.target.closest("[data-category]");
       if (!button) return;
-      activeCategory = button.dataset.category;
-      showFavorites = false;
+      categories.querySelectorAll(".category").forEach(el => el.classList.toggle("active", el === button));
       document.getElementById("favoritesBtn").classList.remove("btn-primary");
-      renderCategories();
-      renderListings();
     });
-
-    listingGrid.addEventListener("click", event => {
-      const button = event.target.closest("[data-favorite]");
-      if (!button) return;
-      const id = Number(button.dataset.favorite);
-      favorites = favorites.includes(id)
-        ? favorites.filter(favorite => favorite !== id)
-        : [...favorites, id];
-      save();
-      renderListings();
-    });
-
-    document.getElementById("searchBtn").addEventListener("click", renderListings);
-    document.getElementById("searchInput").addEventListener("input", renderListings);
-    document.getElementById("sortSelect").addEventListener("change", renderListings);
-
-    document.getElementById("favoritesBtn").addEventListener("click", event => {
-      showFavorites = !showFavorites;
-      activeCategory = "Todas";
-      event.currentTarget.classList.toggle("btn-primary", showFavorites);
-      renderCategories();
-      renderListings();
-    });
-
-    const dialog = document.getElementById("listingDialog");
-    document.getElementById("openForm").addEventListener("click", () => dialog.showModal());
-    document.getElementById("closeForm").addEventListener("click", () => dialog.close());
-
-    document.getElementById("listingForm").addEventListener("submit", event => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const item = {
-        id: Date.now(),
-        title: data.get("title").trim(),
-        price: Number(data.get("price")),
-        category: data.get("category"),
-        location: data.get("location").trim(),
-        emoji: data.get("emoji"),
-        description: data.get("description").trim(),
-        image: data.get("image").trim(),
-        date: Date.now()
-      };
-
-      if (item.image && !/^https?:\/\//i.test(item.image)) {
-        alert("A imagem deve começar com https:// ou http://");
-        return;
-      }
-
-      listings.unshift(item);
-      save();
-      event.currentTarget.reset();
-      dialog.close();
-      activeCategory = "Todas";
-      showFavorites = false;
-      renderCategories();
-      renderListings();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    document.getElementById("searchBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").dispatchEvent(new Event("input", { bubbles: true }));
     });
   </script>
-  <script type="module" src="/auth-client.js"></script>
+  <script type="module" src="/supabase-client.js"></script>
 </body>
 </html>
